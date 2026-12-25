@@ -1,51 +1,93 @@
 # Proofdesk
 
-A warm editorial research agent workspace. Ask a complex research question and Proofdesk plans the investigation, gathers real sources from the web, and writes a cited report you can read, follow up on, and save to your cloud library.
+**A warm editorial research agent workspace.** Ask a hard question. Proofdesk plans the investigation, searches and reads the live web, and writes a cited report you can follow up on and keep in your cloud library.
+
+[**Live app →**](https://proofdesk-ten.vercel.app) · [License](./LICENSE)
+
+---
+
+## Why Proofdesk
+
+Most AI answers ask you to trust a single wall of text. Proofdesk works more like a careful research desk:
+
+- It **plans before it searches**, so you can see and steer the investigation.
+- It **grounds claims in real pages**, showing searches, sources, and reasoning as they happen.
+- It **writes a report you can check**, with clickable citations under every claim.
+- It **lets you keep going**, with follow-up questions right below the report.
+- It **remembers your work**, syncing plans, reports, and threads to your private library.
 
 ## What it does
 
-- **Ask a research question.** Anything complex you want to understand, compare, or verify. You can include links to pages you want read.
-- **Review the plan first.** Before searching, Proofdesk lists the angles and sections it plans to cover. Tweak or approve them, or skip straight to running.
-- **Watch it gather real sources.** As it searches the web, reads pages, and runs analysis, you see each step and source link live.
-- **Get a clean, cited report.** It writes a structured report with clickable links backing up the claims, and lets you ask follow-up questions right below it.
-- **Everything saves to your account.** Reports, plans, and follow-ups stay organized in your private cloud library. Pin, search, print, copy, or export them anytime.
+### 1. Ask a research question
+Enter any complex topic you want to understand, compare, or verify. You can paste links to pages you want read, and choose a standard or deep investigation.
+
+### 2. Review the plan first
+Before searching, Proofdesk drafts a title, objective, research angles, and report outline. Approve it, edit it, or send feedback to refine the plan. You can also skip planning and run straight away.
+
+### 3. Watch it gather real sources
+Proofdesk runs each research angle with live tools — Google Search grounding, URL context, and code execution. You see a live trace of searches, pages read, reasoning notes, and discovered sources as the investigation unfolds.
+
+### 4. Read a clean, cited report
+Findings are synthesized into a structured Markdown report with headings, comparisons, tables, and clickable inline citations. Every source is collected in a side rail so you can inspect it.
+
+### 5. Ask follow-ups and keep your library
+Ask follow-up questions about the completed report, with optional web search for fresh facts. Sessions, plans, turns, and reports sync to Cloud Firestore under your account. Pin, rename, search, print, copy, export, or delete them anytime.
 
 ## Tech stack
 
-- Frontend: React 19, TypeScript, Vite, Tailwind CSS
-- Backend: Express (Node/tsx), Google GenAI SDK (Gemini)
-- Auth and storage: Firebase Authentication (Google sign-in) and Cloud Firestore
-- Research tools: Google Search grounding, URL context, code execution
+| Layer | Tools |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Lucide icons |
+| Backend | Express on Node.js, `tsx`, Google GenAI SDK (Gemini) |
+| Auth | Firebase Authentication with Google sign-in |
+| Storage | Cloud Firestore (per-user sessions, turns, reports) |
+| Research tools | Google Search grounding, URL context, code execution |
+| Hosting | Vercel (static client + serverless API), configurable for any Node host |
 
 ## Getting started
 
 ### Prerequisites
 
-- Node.js 20+
-- A Gemini API key
+- Node.js 20+ (22.x is recommended and used on Vercel)
+- A [Gemini API key](https://aistudio.google.com/app/apikey)
 - A Firebase project with Google sign-in and Firestore enabled
 
-### Install
+### 1. Install
 
 ```bash
 npm install
 ```
 
-### Configure
+### 2. Configure
 
-1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY`.
-2. Update `firebase-applet-config.json` with your Firebase project config (or use the one already present).
-3. Set `APP_URL` in `.env` if you need self-referential links or OAuth callbacks.
+Copy the environment template and fill in your values:
 
-### Run locally
+```bash
+cp .env.example .env
+```
+
+```env
+GEMINI_API_KEY="your-gemini-api-key"
+APP_URL="http://localhost:3000"
+```
+
+Then create `firebase-applet-config.json` from the example:
+
+```bash
+cp firebase-applet-config.example.json firebase-applet-config.json
+```
+
+Fill it with your Firebase web app config. This file is gitignored and must stay out of version control.
+
+### 3. Run locally
 
 ```bash
 npm run dev
 ```
 
-This starts the Express server with Vite middleware on the default port.
+The Express server starts with Vite middleware on port `3000`.
 
-### Build
+### 4. Build and run the production server
 
 ```bash
 npm run build
@@ -54,23 +96,63 @@ npm start
 
 ## Scripts
 
-- `npm run dev` — start the dev server
-- `npm run build` — build the client
-- `npm start` — run the built server
-- `npm run lint` — type-check with TypeScript
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server (Express + Vite middleware) |
+| `npm run build` | Generate Firebase config if needed, build the client, bundle the API function |
+| `npm start` | Run the production server on `dist/` |
+| `npm run lint` | Type-check the project with TypeScript |
+| `npm run clean` | Remove build output |
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Yes | Gemini API access for planning, research, and follow-ups |
+| `APP_URL` | No | Public URL for self-referential links and OAuth callbacks |
+| `FIREBASE_CONFIG_JSON` | On Vercel | Full Firebase web config JSON, used by the build to write `firebase-applet-config.json` |
+| `FIREBASE_PROJECT_ID` | On Vercel | Firebase project ID for server-side token verification (optional if the config file is present) |
+
+On Vercel, set these in **Project → Settings → Environment Variables**. Keep the API key as a secret.
 
 ## Project structure
 
 ```
+api/
+  index.js          Bundled serverless API entry (generated by the build)
+scripts/
+  build-api.mjs     Bundles the Express server for serverless deployment
+  ensure-firebase-config.mjs
+                    Writes the Firebase client config from env vars during build
 src/
-  components/   UI pieces (landing, workspace, plan card, trace panel, report)
-  hooks/        React hooks
-  lib/          Firebase client and API helpers
-  utils/        Research helpers and tests
-  types.ts      Shared types and schema limits
-server.ts       Express server, auth, research endpoints
+  components/       Landing, workspace, plan card, trace panel, report views
+  hooks/            React hooks
+  lib/              Firebase client, API helpers
+  utils/            Research helpers
+  types.ts          Shared types and schema limits
+server.ts           Express server: auth, planning, research, follow-up APIs
+vercel.json         Vercel routing and serverless function configuration
 ```
+
+### API endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/health` | Health check and active model info |
+| `POST` | `/api/research/plan` | Generate or revise a research plan |
+| `POST` | `/api/research/execute` | Run research and stream a cited report (SSE) |
+| `POST` | `/api/research/followup` | Answer a follow-up question about a report |
+
+All research endpoints require a Firebase ID token in `Authorization: Bearer <token>`.
+
+## Deploy on Vercel
+
+1. Import this repository in Vercel, or link it with the CLI (`vercel link`).
+2. Add the environment variables listed above.
+3. Deploy (`vercel --prod`).
+
+Vercel builds the Vite client into `dist/`, bundles the Express server into a serverless function, and serves the app. Add your Vercel domain to **Firebase Authentication → Settings → Authorized domains** so Google sign-in works.
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+MIT © 2026 Nirmalya Biswas. See [LICENSE](./LICENSE).
