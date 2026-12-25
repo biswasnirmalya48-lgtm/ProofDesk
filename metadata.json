@@ -1,0 +1,6 @@
+{
+  "name": "Proofdesk",
+  "description": "A warm editorial research agent workspace with collaborative planning, live web search grounding, cited reports, follow-up Q&A, and cloud library sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

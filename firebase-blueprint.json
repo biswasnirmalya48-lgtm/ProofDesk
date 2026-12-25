@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account preferences and profile metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "User display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 254,
+          "description": "Private email address isolated to the owning user."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Profile avatar URL."
+        },
+        "defaultMode": {
+          "type": "string",
+          "enum": ["standard", "deep"],
+          "description": "Preferred default research depth."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "defaultMode", "createdAt", "updatedAt"]
+    },
+    "ResearchSession": {
+      "title": "ResearchSession",
+      "description": "Compact metadata document for a user research brief.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the owning user."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Concise brief title."
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Original research prompt submitted by the user."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planning", "running", "completed", "failed"],
+          "description": "Current lifecycle status of the research brief."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["standard", "deep"],
+          "description": "Research depth mode."
+        },
+        "collaborativePlanning": {
+          "type": "boolean",
+          "description": "Whether the brief started with plan review."
+        },
+        "tools": {
+          "type": "array",
+          "description": "Bounded list of enabled grounding tools (max 3)."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the brief is pinned in the sidebar."
+        },
+        "plan": {
+          "type": "object",
+          "description": "Structured research plan outline displayed during review."
+        },
+        "stepCount": {
+          "type": "number",
+          "description": "Count of completed reasoning and search steps."
+        },
+        "sourceCount": {
+          "type": "number",
+          "description": "Count of unique cited sources."
+        },
+        "errorMessage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Latest error message when status is failed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "prompt",
+        "status",
+        "mode",
+        "collaborativePlanning",
+        "tools",
+        "pinned",
+        "plan",
+        "stepCount",
+        "sourceCount",
+        "errorMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResearchReport": {
+      "title": "ResearchReport",
+      "description": "Full synthesized Markdown report and extracted citations for a completed session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "markdown": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180000
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1200
+        },
+        "sources": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sessionId", "markdown", "summary", "sources", "createdAt", "updatedAt"]
+    },
+    "SessionTurn": {
+      "title": "SessionTurn",
+      "description": "Chronological trace event, plan refinement, or follow-up message attached to a research session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["plan", "refinement", "trace", "followup"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sessionId", "role", "kind", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/private/profile": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account metadata and defaults isolated to the owning user."
+    },
+    "/users/{uid}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ResearchSession" },
+      "description": "Owned research session summary documents."
+    },
+    "/users/{uid}/sessions/{sessionId}/artifacts/report": {
+      "schema": { "$ref": "#/entities/ResearchReport" },
+      "description": "Completed research report Markdown and verified citations."
+    },
+    "/users/{uid}/sessions/{sessionId}/turns/{turnId}": {
+      "schema": { "$ref": "#/entities/SessionTurn" },
+      "description": "Chronological plan feedback, trace entries, and follow-up Q&A messages."
+    }
+  }
+}

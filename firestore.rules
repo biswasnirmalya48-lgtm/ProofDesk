@@ -1,0 +1,241 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTools(tools) {
+      return tools is list
+        && tools.size() <= 3
+        && tools.hasOnly(['google_search', 'url_context', 'code_execution']);
+    }
+
+    function isValidPlan(plan) {
+      return plan is map
+        && plan.keys().hasAll(['objective', 'angles', 'outline'])
+        && plan.keys().hasOnly(['objective', 'angles', 'outline'])
+        && plan.objective is string
+        && plan.objective.size() <= 1000
+        && plan.angles is list
+        && plan.angles.size() <= 8
+        && (plan.angles.size() == 0 || (plan.angles[0] is string && plan.angles[0].size() <= 500))
+        && plan.outline is list
+        && plan.outline.size() <= 12
+        && (plan.outline.size() == 0 || (plan.outline[0] is string && plan.outline[0].size() <= 300));
+    }
+
+    function isValidSources(sources) {
+      return sources is list
+        && sources.size() <= 60
+        && (sources.size() == 0 || (
+          sources[0] is map
+          && sources[0].keys().hasAll(['title', 'url', 'domain'])
+          && sources[0].keys().hasOnly(['title', 'url', 'domain'])
+          && sources[0].title is string && sources[0].title.size() <= 240
+          && sources[0].url is string && sources[0].url.size() <= 2000 && sources[0].url.matches('^https?://.*')
+          && sources[0].domain is string && sources[0].domain.size() <= 200
+        ));
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'defaultMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'defaultMode', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && data.photoURL is string && data.photoURL.size() <= 1000
+        && data.defaultMode in ['standard', 'deep']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data, uid) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'prompt', 'status', 'mode',
+          'collaborativePlanning', 'tools', 'pinned', 'plan',
+          'stepCount', 'sourceCount', 'errorMessage', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'prompt', 'status', 'mode',
+          'collaborativePlanning', 'tools', 'pinned', 'plan',
+          'stepCount', 'sourceCount', 'errorMessage', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 4000
+        && data.status in ['planning', 'running', 'completed', 'failed']
+        && data.mode in ['standard', 'deep']
+        && data.collaborativePlanning is bool
+        && isValidTools(data.tools)
+        && data.pinned is bool
+        && isValidPlan(data.plan)
+        && data.stepCount is number && data.stepCount >= 0 && data.stepCount <= 500
+        && data.sourceCount is number && data.sourceCount >= 0 && data.sourceCount <= 200
+        && data.errorMessage is string && data.errorMessage.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data, uid, sessionId) {
+      return data.keys().hasAll(['ownerId', 'sessionId', 'markdown', 'summary', 'sources', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sessionId', 'markdown', 'summary', 'sources', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && isValidId(data.sessionId)
+        && data.sessionId == sessionId
+        && data.markdown is string && data.markdown.size() <= 180000
+        && data.summary is string && data.summary.size() <= 1200
+        && isValidSources(data.sources)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTurn(data, uid, sessionId) {
+      return data.keys().hasAll(['ownerId', 'sessionId', 'role', 'kind', 'content', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'sessionId', 'role', 'kind', 'content', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == uid
+        && data.ownerId == request.auth.uid
+        && isValidId(data.sessionId)
+        && data.sessionId == sessionId
+        && data.role in ['user', 'assistant']
+        && data.kind in ['plan', 'refinement', 'trace', 'followup']
+        && data.content is string && data.content.size() <= 24000
+        && data.createdAt is timestamp;
+    }
+
+    function ownsParentSession(uid, sessionId) {
+      return exists(/databases/$(database)/documents/users/$(uid)/sessions/$(sessionId))
+        && get(/databases/$(database)/documents/users/$(uid)/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+    }
+
+    // Private user profile (PII isolated under private/profile)
+    match /users/{uid}/private/profile {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidUserProfile(incoming(), uid)
+        && isValidId(uid)
+        && isOwner(uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'defaultMode', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Research sessions
+    match /users/{uid}/sessions/{sessionId} {
+      allow get: if isValidId(uid) && isValidId(sessionId) && isOwner(uid);
+      allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(uid)
+        && isValidId(sessionId)
+        && isOwner(uid)
+        && isValidSession(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidSession(incoming(), uid)
+        && isValidId(uid)
+        && isValidId(sessionId)
+        && isOwner(uid)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: toggle pin or rename title
+          incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'title', 'updatedAt'])
+          // Action: update plan during collaborative planning
+          || incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'status', 'updatedAt'])
+          // Action: advance execution progress or completion/failure metadata
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'plan', 'stepCount', 'sourceCount', 'errorMessage', 'title', 'updatedAt'])
+        );
+      allow delete: if isValidId(uid)
+        && isValidId(sessionId)
+        && isOwner(uid)
+        && existing().ownerId == request.auth.uid;
+
+      // Completed report artifact
+      match /artifacts/report {
+        allow get: if isValidId(uid) && isValidId(sessionId) && isOwner(uid) && ownsParentSession(uid, sessionId);
+        allow create: if isValidId(uid)
+          && isValidId(sessionId)
+          && isOwner(uid)
+          && isValidReport(incoming(), uid, sessionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && ownsParentSession(uid, sessionId);
+        allow update: if isValidReport(incoming(), uid, sessionId)
+          && isValidId(uid)
+          && isValidId(sessionId)
+          && isOwner(uid)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().sessionId == existing().sessionId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['markdown', 'summary', 'sources', 'updatedAt'])
+          && ownsParentSession(uid, sessionId);
+        allow delete: if isValidId(uid)
+          && isValidId(sessionId)
+          && isOwner(uid)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Chronological turns (plan drafts, refinements, trace logs, follow-ups)
+      match /turns/{turnId} {
+        allow get: if isValidId(uid) && isValidId(sessionId) && isValidId(turnId) && isOwner(uid) && ownsParentSession(uid, sessionId);
+        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid && existing().sessionId == sessionId;
+        allow create: if isValidId(uid)
+          && isValidId(sessionId)
+          && isValidId(turnId)
+          && isOwner(uid)
+          && isValidTurn(incoming(), uid, sessionId)
+          && incoming().createdAt == request.time
+          && ownsParentSession(uid, sessionId);
+        allow update: if false;
+        allow delete: if isValidId(uid)
+          && isValidId(sessionId)
+          && isValidId(turnId)
+          && isOwner(uid)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
